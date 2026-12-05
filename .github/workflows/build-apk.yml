@@ -1,0 +1,38 @@
+name: Build modified APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack source bundle
+        run: |
+          python3 - <<'PYCODE'
+          import zipfile
+          with zipfile.ZipFile('source-bundle.zip') as z:
+              if 'pubspec.yaml' not in z.namelist():
+                  raise SystemExit('bad bundle')
+              z.extractall('src')
+          PYCODE
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.7'
+      - run: flutter pub get
+        working-directory: src
+      - run: flutter build apk --debug --split-per-abi
+        working-directory: src
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HentaiPark-APK
+          path: src/build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
+          retention-days: 30
